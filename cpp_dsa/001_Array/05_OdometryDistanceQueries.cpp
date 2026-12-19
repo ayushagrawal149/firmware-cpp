@@ -1,0 +1,79 @@
+/*
+ * =============================================================================
+ *  001_Array / Problem 05 : Odometry Distance Queries (Prefix Sums)
+ *  Source : Motion Control (Medium)
+ *  Tier   : HINTS ONLY - build the code structure yourself from the hints
+ * =============================================================================
+ *
+ *  DESCRIPTION
+ *  A rover logs its wheel speed v[i] (m/s, negative when reversing) every dt
+ *  seconds. The mission planner then fires thousands of queries:
+ *
+ *    displacement(i, j)    : signed distance covered over samples i..j
+ *                            = dt * (v[i] + ... + v[j])
+ *    pathLength(i, j)      : distance actually driven over samples i..j
+ *                            = dt * (|v[i]| + ... + |v[j]|)
+ *    firstIndexReaching(d) : smallest index k such that pathLength(0, k) >= d,
+ *                            or -1 if the rover never drove that far
+ *    append(v)             : a new sample arrives at runtime
+ *
+ *  Every query must be O(1) except firstIndexReaching, which must be
+ *  O(log n). append must be amortised O(1).
+ *
+ *  Think about WHY binary search works on pathLength prefixes but would be
+ *  wrong on displacement prefixes.
+ *
+ *  EXAMPLE  (dt = 0.5)
+ *    v = [2, 2, -1, 3, 0, 1]
+ *    displacement(0, 3)    = (2 + 2 - 1 + 3) * 0.5 = 3.0
+ *    pathLength(0, 3)      = (2 + 2 + 1 + 3) * 0.5 = 4.0
+ *    pathLength(4, 5)      = 0.5
+ *    firstIndexReaching(4) = 3       (cumulative: 1.0, 2.0, 2.5, 4.0, ...)
+ *    firstIndexReaching(10)= -1
+ *
+ *  CONSTRAINTS
+ *    up to 10^6 samples, up to 10^6 queries, 0 <= i <= j < size()
+ *
+ *  TARGET : O(1) per range query, O(log n) per firstIndexReaching
+ * =============================================================================
+ */
+
+// ----------------------------------------------------------------------------
+//  HINTS - build the structure yourself
+// ----------------------------------------------------------------------------
+//  1. class OdometryLog
+//       private:
+//         double dt_;
+//         std::vector<double> signedPrefix_;   // signedPrefix_[k] = sum v[0..k-1]
+//         std::vector<double> absPrefix_;      // absPrefix_[k]    = sum |v[0..k-1]|
+//       public:
+//         explicit OdometryLog(double dt);
+//         void   append(double v);
+//         std::size_t size() const;
+//         double displacement(std::size_t i, std::size_t j) const;
+//         double pathLength(std::size_t i, std::size_t j) const;
+//         long   firstIndexReaching(double d) const;
+//
+//  2. Store prefix arrays with a leading 0 (size n + 1). Then any range sum is
+//     prefix[j + 1] - prefix[i] with no special case for i == 0.
+//
+//  3. absPrefix_ is non-decreasing, so std::lower_bound works on it.
+//     Convert the iterator position back to a sample index carefully
+//     (remember the leading 0 and the dt factor).
+//
+//  4. Validate ranges: throw std::out_of_range when j >= size() or i > j.
+//
+//  5. Bonus: add a constructor that takes an initial std::vector<double> of
+//     speeds and builds both prefixes in one pass.
+//
+//  6. main(): run the example above, plus an empty log and a log containing
+//     only zero speeds (firstIndexReaching(0.0) should be 0).
+// ----------------------------------------------------------------------------
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+
+// Write your code below.
