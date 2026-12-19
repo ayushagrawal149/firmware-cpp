@@ -37,11 +37,26 @@ class Solution {
 public:
     std::vector<std::vector<int>> merge(std::vector<std::vector<int>>& intervals) {
         // TODO 1: sort intervals by their start value.
+        std::sort( intervals.begin(), intervals.end(),  
+                   [](const std::vector<int>& a, const std::vector<int>& b){
+                          return a[0] < b[0];
+                   }
+        );
         // TODO 2: walk the sorted array. If the current interval overlaps the
         //         last interval in the result, extend that interval's end.
         //         Otherwise push the current interval as a new entry.
-        (void)intervals;
-        return {};
+        std::vector<std::vector<int>> merged;
+        for (std::size_t i = 0; i < intervals.size(); i++){
+            // Check overlap
+            if ( merged.empty() || merged.back()[1] < intervals[i][0]) {
+                merged.push_back( intervals[i] );
+            }
+            else {
+                merged.back()[1] = std::max( merged.back()[1], intervals[i][1] );
+            } 
+        };
+        
+        return merged;
     }
 };
 
