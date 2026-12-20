@@ -58,8 +58,12 @@ class TrapezoidalProfile {
 public:
     TrapezoidalProfile(double distance, double vMax, double aMax)
         : distance_(distance), vMax_(vMax), aMax_(aMax) {
+        if (distance <= 0 ||
+            vMax_ <= 0 ||
+        aMax_ <= 0) {
+            throw std::invalid_argument("distance, vMax and aMax must be positive");
+        }
         plan();
-
     }
 
     bool isTriangular() const {
@@ -71,10 +75,7 @@ public:
 
     double totalTime() const {
         // TODO: accel + cruise + decel durations
-        if (isTriangular()){
-            return std::sqrt(2*distance_/aMax_);
-        }
-        return distance_/vMax_ + vMax_/aMax_;
+        return 2*tAccel_ + tCruise_;
     }
 
     ProfileSample sampleAt(double t) const {
@@ -82,26 +83,32 @@ public:
         //       accel : pos = 0.5*a*t^2
         //       cruise: pos = dAccel + vPeak*(t - tAccel)
         //       decel : mirror of accel, measured back from the end
-        const double t_clamped = std::clamp(t, 0.0, totalTime());
-        if (isTriangular()){
-            if ( t <= totalTime()/2 ) return {t, 0.5*aMax_*t*t, aMax_*t, aMax_};
-            return {t, distance_ - 0.5*aMax_*(totalTime() - t)*(totalTime() - t), aMax_*t, -aMax_};
-        }
-
-        if ( t <= tAccel_){
-            return  {t, 0.5*aMax_*t*t, aMax_*t, aMax_};
-        }
-        if ( t >= totalTime() - tAccel_){
-            return {t, distance_ - 0.5*aMax_*(totalTime() - t)*(totalTime() - t), vPeak_ - aMax_*t, -aMax_};
-        }
-        if (!isTriangular()) return {t, vPeak_*t - 0.5*vPeak_*vPeak_/aMax_, vPeak_, 0};
+        const double T = totalTime(); //Use the function once, no need to use it again and again
+        if (t < 0.0) return {t, 0.0, 0.0, 0.0};
+        if (t >= T) return {T, distance_, 0.0, 0.0};
+        if (t <= tAccel_) return {t, 0.5*aMax_*t*t, aMax_*t, aMax_};
+        if (t >= tAccel_ + tCruise_ ) {
+            const double r = T - t;
+            return {t, distance_ - 0.5*aMax_*r*r, vPeak_ - aMax_*(tAccel_ - r), -aMax_};
+        }      
+        return {t, vPeak_*t - 0.5*vPeak_*vPeak_/aMax_, vPeak_, 0.0};
     }
 
     std::vector<ProfileSample> generate(double dt) const {
         // TODO: push sampleAt(k*dt) while k*dt < totalTime(), then push the
         //       exact final sample at totalTime().
-        (void)dt;
-        return {};
+        if (dt <= 0) throw std::invalid_argument("dt must be positive");
+
+        // Nominal case
+        const double T = totalTime();
+        const double eps = 1e-9 * dt;
+        std::vector<ProfileSample> samples;
+        samples.reserve( static_cast<std::size_t>(T / dt) + 2);
+        for (std::size_t i = 0; i*dt < T - eps; i++){
+            samples.push_back( sampleAt(i*dt) );
+        }
+        samples.push_back( sampleAt(T) );
+        return samples;
     }
 
 private:
@@ -114,7 +121,7 @@ private:
         }
         else {
             vPeak_ = vMax_; 
-            tCruise_ = totalTime() - 2*vPeak_/aMax_; 
+            tCruise_ = distance_/vPeak_ - vPeak_/aMax_; 
         }
         tAccel_ = vPeak_/aMax_;
     }
