@@ -45,6 +45,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 struct ProfileSample {
     double t   = 0.0;
@@ -58,18 +59,22 @@ public:
     TrapezoidalProfile(double distance, double vMax, double aMax)
         : distance_(distance), vMax_(vMax), aMax_(aMax) {
         plan();
+
     }
 
     bool isTriangular() const {
         // TODO: true when the move never reaches vMax
-        return false;
+        return (vMax_ > std::sqrt( distance_*aMax_ ));
     }
 
     double peakVelocity() const { return vPeak_; }
 
     double totalTime() const {
         // TODO: accel + cruise + decel durations
-        return 0.0;
+        if (isTriangular()){
+            return std::sqrt(2*distance_/aMax_);
+        }
+        return distance_/vMax_ + vMax_/aMax_;
     }
 
     ProfileSample sampleAt(double t) const {
@@ -77,8 +82,19 @@ public:
         //       accel : pos = 0.5*a*t^2
         //       cruise: pos = dAccel + vPeak*(t - tAccel)
         //       decel : mirror of accel, measured back from the end
-        (void)t;
-        return {};
+        const double t_clamped = std::clamp(t, 0.0, totalTime());
+        if (isTriangular()){
+            if ( t <= totalTime()/2 ) return {t, 0.5*aMax_*t*t, aMax_*t, aMax_};
+            return {t, distance_ - 0.5*aMax_*(totalTime() - t)*(totalTime() - t), aMax_*t, -aMax_};
+        }
+
+        if ( t <= tAccel_){
+            return  {t, 0.5*aMax_*t*t, aMax_*t, aMax_};
+        }
+        if ( t >= totalTime() - tAccel_){
+            return {t, distance_ - 0.5*aMax_*(totalTime() - t)*(totalTime() - t), vPeak_ - aMax_*t, -aMax_};
+        }
+        if (!isTriangular()) return {t, vPeak_*t - 0.5*vPeak_*vPeak_/aMax_, vPeak_, 0};
     }
 
     std::vector<ProfileSample> generate(double dt) const {
@@ -92,6 +108,15 @@ private:
     void plan() {
         // TODO: compute vPeak_, tAccel_ and tCruise_.
         //       Hint: distance needed to reach vMax and stop again = vMax^2 / aMax
+        if (isTriangular()){
+            vPeak_ = std::sqrt(distance_*aMax_);
+            tCruise_ = 0.0;
+        }
+        else {
+            vPeak_ = vMax_; 
+            tCruise_ = totalTime() - 2*vPeak_/aMax_; 
+        }
+        tAccel_ = vPeak_/aMax_;
     }
 
     double distance_;
