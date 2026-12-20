@@ -12,7 +12,7 @@
  *
  *      speedRpm  : 0     1000   2000   3000
  *      maxTorque : 10    10     6      2       (N*m)
- *
+  
  *  1. LookupTable1D
  *     - Validate in the constructor: same length, at least 2 points, x values
  *       strictly increasing. Otherwise throw std::invalid_argument.
@@ -40,19 +40,31 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <algorithm>
 
 class LookupTable1D {
 public:
     LookupTable1D(std::vector<double> xs, std::vector<double> ys)
         : xs_(std::move(xs)), ys_(std::move(ys)) {
         // TODO: validate sizes and strict monotonicity; throw std::invalid_argument
+        if ( xs_.size() < 2 || ys_.size() < 2 || xs_.size() != ys_.size() ){
+             throw std::invalid_argument("Array size less than 2, insufficient to make lookup table");
+        }
+        for (std::size_t i = 1; i < xs_.size(); i++){
+            if ( xs_[i-1] >= xs_[i] ){
+                throw std::invalid_argument("x coordinate array are not strictly increasing");
+            }
+        }
     }
+    
 
     double evaluate(double x) const {
         // TODO: clamp below/above the table, otherwise interpolate inside
         //       the segment returned by findSegment(x).
-        (void)x;
-        return 0.0;
+        std::size_t i = findSegment( x );
+        if (i == 0) return ys_[0];
+        if (i == xs_.size()) return ys_.back();
+        return ys_[i-1] + ( ys_[i] - ys_[i-1] )*(x - xs_[i-1])/(xs_[i] - xs_[i-1]);
     }
 
     std::size_t size() const { return xs_.size(); }
@@ -61,8 +73,9 @@ private:
     // Returns i such that xs_[i] <= x < xs_[i + 1]. Assumes x is inside the table.
     std::size_t findSegment(double x) const {
         // TODO: binary search (std::upper_bound is allowed, but try writing it yourself)
-        (void)x;
-        return 0;
+        auto const it = std::upper_bound(xs_.begin(), xs_.end(), x);
+        std::size_t const idx = it - xs_.begin();
+        return idx;
     }
 
     std::vector<double> xs_;
@@ -71,19 +84,22 @@ private:
 
 class TorqueLimiter {
 public:
-    explicit TorqueLimiter(LookupTable1D curve) : curve_(std::move(curve)) {}
+    explicit TorqueLimiter(LookupTable1D curve) : curve_(std::move(curve)) {
+        //Nothing here
+    }
 
     double maxTorqueAt(double speedRpm) const {
         // TODO: use |speed|
-        (void)speedRpm;
-        return 0.0;
+        return curve_.evaluate( std::abs(speedRpm) );
     }
 
     double limit(double speedRpm, double requestedTorque) const {
         // TODO: clamp requestedTorque into [-max, +max]
-        (void)speedRpm;
-        (void)requestedTorque;
-        return 0.0;
+        if (std::isnan(requestedTorque)) return 0.0;
+        const double maxTau = std::max(0.0, maxTorqueAt(speedRpm));
+        const double tau = std::clamp( requestedTorque, 
+                                       -maxTau, maxTau );
+        return tau;
     }
 
 private:
