@@ -22,6 +22,11 @@
  *
  *  Think about WHY binary search works on pathLength prefixes but would be
  *  wrong on displacement prefixes.
+ *  My Answer: 
+ *  For binary search you need an array arranged in ascending order. pathlength(0, k) is an accumulation of dt times absolute values of velocities. This means 
+ * pathlength(0, k) <= pathlenth(0, k+1). This gives an array in ascending order to which binary search is applicable. Displacement on the other hand is neither 
+ * increasing nor decreasing with respect to k. Hence, we cannot apply binary search for displacement.
+ *
  *
  *  EXAMPLE  (dt = 0.5)
  *    v = [2, 2, -1, 3, 0, 1]
@@ -77,3 +82,19 @@
 #include <vector>
 
 // Write your code below.
+class OdometryLog {
+private:
+    double dt_;
+    std::vector<double> signedPrefix_;
+    std::vector<double> absPrefix_;
+
+public: 
+    explicit OdometryLog(double dt): dt_(dt){
+        if (!(dt > 0.0)){
+            throw std::invalid_argument("Time step must be positive");
+        }
+    }
+
+    
+
+};
