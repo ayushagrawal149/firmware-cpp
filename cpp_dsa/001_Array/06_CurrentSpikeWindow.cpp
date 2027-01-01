@@ -63,5 +63,83 @@
 
 #include <iostream>
 #include <vector>
+#include <limits>
+#include <cmath>
+#include <numeric>
+#include <stdexcept>
+
+constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 // Write your code below.
+struct WindowResult{
+    std::size_t start_idx{}, length{};
+};
+
+class CurrentWindowAnalyzer{
+private:
+    double iMax_;
+    std::size_t maxSpikes_;
+    bool isSpike(double sample) const {
+        return sample > iMax_;
+    }
+
+public:
+    CurrentWindowAnalyzer(std::size_t iMax, std::size_t maxSpikes): iMax_(iMax), maxSpikes_(maxSpikes){
+        if (!(iMax_ > 0) || !(maxSpikes_ > 0)){
+            throw std::invalid_argument("Arguments should be greater than 0.0");
+        }
+    }
+
+    WindowResult longestHealthyWindow(const std::vector<double>& currents) const {
+        WindowResult best_window;
+        std::size_t spikes = 0;
+        std::size_t left = 0;
+        std::size_t right = 0;
+
+        while (right < currents.size()) {
+            // Taking care of the NaN values of current
+            if (!std::isfinite(currents[right])) {
+                right++;
+                left = right;
+                spikes = 0;
+                continue;        
+            }
+
+            // The shrink loop
+            while (spikes > maxSpikes_) {
+                if (currents[left] > iMax_ ){
+                    spikes--;
+                }
+                left++;
+            }
+
+            // Checking for spikes
+            if (currents[right] > iMax_){
+                spikes++;
+            } 
+
+            // Updating the output result
+            if (best_window.length < right - left + 1 && spikes <= maxSpikes_){
+                best_window.start_idx = left;                    
+                best_window.length = right - left + 1;
+            }
+
+            // Incrementing right pointer
+            right++;
+        }
+        return best_window;
+    }
+};
+
+int main(){
+    std::vector<double> currents = {kNaN, 3, 9, 4, kNaN, kNaN, 10, kNaN, 2, 2, kNaN, 11, 3}; 
+    std::size_t iMax = 8; 
+    std::size_t K = 1;
+
+    CurrentWindowAnalyzer analyzer(iMax, K);
+    WindowResult best_window = analyzer.longestHealthyWindow(currents);
+
+    std::cout << "best_window.start_idx = " << best_window.start_idx << std::endl;
+    std::cout << "best_window.length = " << best_window.length << std::endl;
+
+}
