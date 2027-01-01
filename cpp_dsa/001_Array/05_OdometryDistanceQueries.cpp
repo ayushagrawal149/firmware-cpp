@@ -80,6 +80,12 @@
 #include <iostream>
 #include <stdexcept>
 #include <vector>
+#include <limits>
+#include <string>
+
+constexpr double kInf = std::numeric_limits<double>::infinity();
+constexpr double kEps = 1e-9;
+constexpr double kPi = 3.14159;
 
 // Write your code below.
 class OdometryLog {
@@ -89,12 +95,73 @@ private:
     std::vector<double> absPrefix_;
 
 public: 
-    explicit OdometryLog(double dt): dt_(dt){
+    explicit OdometryLog(double dt): dt_(dt), signedPrefix_{0.0}, absPrefix_{0.0} {
         if (!(dt > 0.0)){
             throw std::invalid_argument("Time step must be positive");
         }
     }
 
+    void append(double v){
+        signedPrefix_.push_back(signedPrefix_.back() + v*dt_);
+        absPrefix_.push_back(absPrefix_.back() + std::abs(v)*dt_);
+    }
     
+    std::size_t size() const {
+        return signedPrefix_.size() - 1;
+    }
 
+    double displacement(std::size_t i, std::size_t j) const {
+        if (j < i || j >= size()) throw std::out_of_range("Invalid range");
+        return signedPrefix_[j+1] - signedPrefix_[i];
+    }
+
+    double pathLength(std::size_t i, std::size_t j) const {
+        if (j < i || j >= size()) throw std::out_of_range("Invalid range");
+        return absPrefix_[j+1] - absPrefix_[i];
+    }
+
+    long firstIndexReaching(double d) const {
+        const auto itr = std::lower_bound(absPrefix_.begin() + 1, absPrefix_.end(), d);
+        const std::size_t idx = itr - absPrefix_.begin() - 1;
+        if (idx == size()) return -1;
+        return idx;
+    }
+    
 };
+
+// Supporting functions for tests
+static void check(bool ok, const std::string& name) {
+    std::cout << (ok ? "[PASS] " : "[FAIL] ") << name << '\n';
+}
+
+static bool near(double a, double b, double eps = kEps) {
+    return (std::fabs(a-b) < eps);
+}
+
+int main() {
+    double dt = 0.1;
+    std::vector<double> V = {0.0, 0.1, 0.4, 0.6, 0.9, 1.1, 1.2, 1.2, 1.0, 0.8, 0.4};
+    
+    OdometryLog log(dt);
+    for (const double& v: V) {
+        log.append(v); 
+    }
+    
+    check(near(log.displacement(0, 3), 0.11, kEps), "displacement(0, 3)");
+    check(log.firstIndexReaching(10) == -1, "never reaches 10");
+    
+    bool threw = false;
+    try {
+        log.pathLength(0, 99);
+        //throws  std::out_of_range
+        std::cout << "not reached\n";
+    }
+    catch (const std::out_of_range& e) {
+        std::cout << "error:" << e.what() << '\n';
+        // the message passed to throw
+        threw = true;
+    }
+    check (threw, "j out of range throws");
+}
+
+
