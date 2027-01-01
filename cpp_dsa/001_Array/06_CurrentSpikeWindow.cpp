@@ -85,7 +85,7 @@ private:
 
 public:
     CurrentWindowAnalyzer(double iMax, std::size_t maxSpikes): iMax_(iMax), maxSpikes_(maxSpikes){
-        if (!(iMax_ > 0) || !(maxSpikes_ >= 0)){
+        if (!(iMax_ > 0)){
             throw std::invalid_argument("Arguments should be greater than 0.0");
         }
     }
@@ -138,13 +138,13 @@ private:
     bool isSpike(double sample) const {
         return sample > iMax_;
     }
-    std::size_t left;
-    std::size_t right;
-    std::size_t spikes;
-    WindowResult best;
+    std::size_t left_;
+    std::size_t right_;
+    std::size_t spikes_;
+    WindowResult best_;
 
 public:
-    CurrentWindowAnalyzer(std::size_t iMax, std::size_t maxSpikes): 
+    StreamingCurrentAnalyzer(double iMax, std::size_t maxSpikes): 
         iMax_(iMax), 
         maxSpikes_(maxSpikes),
         left_{0}, 
@@ -155,41 +155,46 @@ public:
         }
     }
 
-    WindowResult push(double sample) const {
+    void push(double sample) {
         // Taking care of the NaN values of current
         if (!std::isfinite(sample)) {
-            right++;
-            left = right;
-            spikes = 0;
-            continue;        
+            right_++;
+            left_ = right_;
+            spikes_ = 0; 
+            return;    
         }
 
         // Checking for spikes
         if (isSpike(sample)){
-            spikes++;
+            spikes_++;
         }
 
         // The shrink loop
-        while (spikes > maxSpikes_) {
-            if (isSpike(current[right]) ){
-                spikes--;
+        while (spikes_ > maxSpikes_) {
+            if (isSpike(sample) ){
+                spikes_--;
             }
-            left++;
+            left_++;
         } 
 
         // Updating the output result
-        if (best.length < right - left + 1){
-            best.start_idx = left;                    
-            best.length = right - left + 1;
+        if (best_.length < right_ - left_ + 1){
+            best_.start_idx = left_;                    
+            best_.length = right_ - left_ + 1;
         }
 
         // Incrementing right pointer
-        right++;
+        right_++;
+    }
+
+    WindowResult bestWindow() const {
+        return best_;
     }
 };
 
 int main(){
-    std::vector<double> currents = {kNaN, 3, 9, 4, kNaN, kNaN, 10, kNaN, 2, 2, kNaN, 11, 3}; 
+    // Testing current Analyzer Window
+    std::vector<double> currents = {kNaN, kNaN, kNaN, kNaN, kNaN, kNaN, kNaN, kNaN, kNaN, -2} ;//3, 9, 4, kNaN, 1, 1, 1, 1, kNaN, 10, kNaN, 2, 2, kNaN, 11, 3}; 
     double iMax = 8; 
     std::size_t K = 1;
 
@@ -198,5 +203,16 @@ int main(){
 
     std::cout << "best_window.start_idx = " << best_window.start_idx << std::endl;
     std::cout << "best_window.length = " << best_window.length << std::endl;
+
+    //Streaming Current Analyzer
+    StreamingCurrentAnalyzer streamingAnalyzer(iMax, K);
+    for (const double current: currents){
+        streamingAnalyzer.push(current);
+    }
+
+    WindowResult streamingBestWindow = streamingAnalyzer.bestWindow();
+
+    std::cout << "streamingBestWindow.start_idx = " << streamingBestWindow.start_idx << std::endl;
+    std::cout << "streamingBestWindow.length = " << streamingBestWindow.length << std::endl;
 
 }
