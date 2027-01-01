@@ -84,8 +84,8 @@ private:
     }
 
 public:
-    CurrentWindowAnalyzer(std::size_t iMax, std::size_t maxSpikes): iMax_(iMax), maxSpikes_(maxSpikes){
-        if (!(iMax_ > 0) || !(maxSpikes_ > 0)){
+    CurrentWindowAnalyzer(double iMax, std::size_t maxSpikes): iMax_(iMax), maxSpikes_(maxSpikes){
+        if (!(iMax_ > 0) || !(maxSpikes_ >= 0)){
             throw std::invalid_argument("Arguments should be greater than 0.0");
         }
     }
@@ -105,35 +105,92 @@ public:
                 continue;        
             }
 
-            // The shrink loop
-            while (spikes > maxSpikes_) {
-                if (currents[left] > iMax_ ){
-                    spikes--;
-                }
-                left++;
-            }
-
             // Checking for spikes
             if (currents[right] > iMax_){
                 spikes++;
             } 
 
+            // The shrink loop
+            while (spikes > maxSpikes_) {
+                if (isSpike(currents[left])){
+                    spikes--;
+                }
+                left++;
+            }
+
             // Updating the output result
-            if (best_window.length < right - left + 1 && spikes <= maxSpikes_){
+            if (best_window.length < right - left + 1){
                 best_window.start_idx = left;                    
                 best_window.length = right - left + 1;
             }
 
             // Incrementing right pointer
             right++;
-        }
+        } 
         return best_window;
+    }
+};
+
+class StreamingCurrentAnalyzer{
+private:
+    double iMax_;
+    std::size_t maxSpikes_;
+    bool isSpike(double sample) const {
+        return sample > iMax_;
+    }
+    std::size_t left;
+    std::size_t right;
+    std::size_t spikes;
+    WindowResult best;
+
+public:
+    CurrentWindowAnalyzer(std::size_t iMax, std::size_t maxSpikes): 
+        iMax_(iMax), 
+        maxSpikes_(maxSpikes),
+        left_{0}, 
+        right_{0},
+        spikes_{0}{
+            if (!(iMax_ > 0) || !(maxSpikes_ > 0)){
+                throw std::invalid_argument("Arguments should be greater than 0.0");
+        }
+    }
+
+    WindowResult push(double sample) const {
+        // Taking care of the NaN values of current
+        if (!std::isfinite(sample)) {
+            right++;
+            left = right;
+            spikes = 0;
+            continue;        
+        }
+
+        // Checking for spikes
+        if (isSpike(sample)){
+            spikes++;
+        }
+
+        // The shrink loop
+        while (spikes > maxSpikes_) {
+            if (isSpike(current[right]) ){
+                spikes--;
+            }
+            left++;
+        } 
+
+        // Updating the output result
+        if (best.length < right - left + 1){
+            best.start_idx = left;                    
+            best.length = right - left + 1;
+        }
+
+        // Incrementing right pointer
+        right++;
     }
 };
 
 int main(){
     std::vector<double> currents = {kNaN, 3, 9, 4, kNaN, kNaN, 10, kNaN, 2, 2, kNaN, 11, 3}; 
-    std::size_t iMax = 8; 
+    double iMax = 8; 
     std::size_t K = 1;
 
     CurrentWindowAnalyzer analyzer(iMax, K);
