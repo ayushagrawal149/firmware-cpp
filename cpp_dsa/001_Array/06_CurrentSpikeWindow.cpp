@@ -140,7 +140,9 @@ private:
     }
     std::size_t left_;
     std::size_t right_;
-    std::size_t spikes_;
+    std::vector<std::size_t> spike_idx_;
+    std::size_t head_;
+    std::size_t count_;
     WindowResult best_;
 
 public:
@@ -149,8 +151,10 @@ public:
         maxSpikes_(maxSpikes),
         left_{0}, 
         right_{0},
-        spikes_{0}{
-            if (!(iMax_ > 0) || !(maxSpikes_ > 0)){
+        spike_idx_(maxSpikes_ + 1), 
+        head_{0},
+        count_{0}{
+            if (!(iMax_ > 0)){
                 throw std::invalid_argument("Arguments should be greater than 0.0");
         }
     }
@@ -160,21 +164,20 @@ public:
         if (!std::isfinite(sample)) {
             right_++;
             left_ = right_;
-            spikes_ = 0; 
+            count_ = 0; 
             return;    
         }
 
         // Checking for spikes
         if (isSpike(sample)){
-            spikes_++;
-        }
-
-        // The shrink loop
-        while (spikes_ > maxSpikes_) {
-            if (isSpike(sample) ){
-                spikes_--;
+            spike_idx_[(head_ + count_) % spike_idx_.size()] = right_;
+            count_++;
+            // The shrink loop
+            while (count_ > maxSpikes_) {
+                left_ = spike_idx_[head_] + 1;
+                head_ = (head_ + 1) % spike_idx_.size();
+                count_--;
             }
-            left_++;
         } 
 
         // Updating the output result
